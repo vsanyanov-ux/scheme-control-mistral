@@ -1,0 +1,26 @@
+prompts:
+  - "Extract meeting details from this text: {{text}}. Return ONLY a JSON object with fields: date, time, participants (list), platform, priority. Do not include any other text."
+
+providers:
+  - id: python:mistral_provider.py
+
+tests:
+  - vars:
+      text: "Завтра в 15:00 созвон с Иваном по проекту X в Zoom"
+    assert:
+      - type: javascript
+        value: "JSON.parse(output).participants.length > 0"
+
+  - vars:
+      text: "В пятницу в 10 утра встреча с Анной, Петром и Сергеем в Google Meet. Это очень срочно!"
+    assert:
+      - type: javascript
+        value: "JSON.parse(output).participants.length >= 3"
+      - type: contains
+        value: "high"
+
+  - vars:
+      text: "Обычный созвон в Telegram с коллегой в 18:00"
+    assert:
+      - type: javascript
+        value: "JSON.parse(output).participants.length > 0"
