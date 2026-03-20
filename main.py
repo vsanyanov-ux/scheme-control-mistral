@@ -4,7 +4,6 @@ from pydantic import BaseModel, Field, field_validator, model_validator
 from langfuse.openai import OpenAI
 from typing import List, Optional
 from dotenv import load_dotenv
-import time
 
 # Load environment variables
 load_dotenv()
@@ -32,14 +31,21 @@ class MeetingInfo(BaseModel):
         
         # High priority markers (English and Russian variants)
         # High priority markers (English and Russian variants)
+        # Use broader matches to handle declensions (e.g. "проект" matches "проекту")
         high_priority_keywords = [
             "urgent", "deadline", "important", "срочно", "важно", "дедлайн", "критично", 
-            "project x", "проект х", "проект x"
+            "проект x", "проект х", "project x"
         ]
         
-        # Robust matching: strip extra spaces and check
+        # Robust matching: check if any keyword is a substring
+        # We handle declensions by checking for the roots
         clean_context = " ".join(text_context.split())
+        
         has_keyword = any(kw in clean_context for kw in high_priority_keywords)
+        # Handle "проект X" with any declension (проекту, проекта)
+        if not has_keyword:
+            if ("проект" in clean_context or "project" in clean_context) and (" x" in clean_context or " х" in clean_context):
+                has_keyword = True
         
         has_many_participants = len(self.participants) >= 3
         
@@ -51,8 +57,6 @@ class MeetingInfo(BaseModel):
         return self
 
 def extract_meeting_info(text: str) -> MeetingInfo:
-    print(f"  [Timer] Initializing Instructor client...")
-    start_init = time.perf_counter()
     client = instructor.from_openai(
         OpenAI(
             base_url=os.getenv("MISTRAL_BASE_URL"),
@@ -60,24 +64,18 @@ def extract_meeting_info(text: str) -> MeetingInfo:
         ),
         mode=instructor.Mode.JSON
     )
-    init_duration = time.perf_counter() - start_init
-    print(f"  [Timer] Client ready in {init_duration:.2f}s")
 
     model_name = os.getenv("MISTRAL_MODEL")
-    print(f"  [Timer] Sending request to Mistral ({model_name})...")
-    start_llm = time.perf_counter()
     response = client.chat.completions.create(
         model=model_name,
         response_model=MeetingInfo,
         messages=[
-            {"role": "system", "content": "Extract meeting information from the provided text. Be precise."},
+            {"role": "system", "content": "Extract meeting information. Use the same language for names as in the source text. Be precise."},
             {"role": "user", "content": text},
         ],
         name="meeting-info-extraction", # Langfuse trace name
         metadata={"environment": "development"}
     )
-    llm_duration = time.perf_counter() - start_llm
-    print(f"  [Timer] LLM response received in {llm_duration:.2f}s")
     
     return response
 
@@ -91,10 +89,7 @@ if __name__ == "__main__":
     for text in sample_texts:
         print(f"\nSource text: {text}")
         try:
-            start_total = time.perf_counter()
             info = extract_meeting_info(text)
-            total_duration = time.perf_counter() - start_total
             print(f"Extracted Info: {info.model_dump_json(indent=2)}")
-            print(f"Total processing time: {total_duration:.2f}s")
         except Exception as e:
             print(f"Error during extraction: {e}")

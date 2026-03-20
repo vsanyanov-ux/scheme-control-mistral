@@ -1,5 +1,7 @@
 # Scheme Control: Извлечение данных о встречах 🗓️
 
+[![GitHub repo](https://img.shields.io/badge/GitHub-scheme--control--mistral-blue?logo=github)](https://github.com/vanya/scheme-control-mistral)
+
 Проект по автоматизированному извлечению структурированной информации о встречах из неструктурированного текста с использованием LLM, Pydantic и Instructor.
 
 ## 🚀 Особенности

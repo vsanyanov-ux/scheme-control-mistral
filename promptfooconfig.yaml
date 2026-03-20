@@ -5,22 +5,72 @@ providers:
   - id: python:mistral_provider.py
 
 tests:
+  # --- Базовые случаи ---
   - vars:
       text: "Завтра в 15:00 созвон с Иваном по проекту X в Zoom"
     assert:
       - type: javascript
-        value: "JSON.parse(output).participants.length > 0"
-
-  - vars:
-      text: "В пятницу в 10 утра встреча с Анной, Петром и Сергеем в Google Meet. Это очень срочно!"
-    assert:
+        value: "JSON.parse(output).participants.includes('Иван')"
       - type: javascript
-        value: "JSON.parse(output).participants.length >= 3"
-      - type: contains
-        value: "high"
+        value: "JSON.parse(output).priority === 'high'"
 
   - vars:
       text: "Обычный созвон в Telegram с коллегой в 18:00"
     assert:
       - type: javascript
-        value: "JSON.parse(output).participants.length > 0"
+        value: "JSON.parse(output).platform.toLowerCase() === 'telegram'"
+
+  # --- Групповые встречи (Priority test) ---
+  - vars:
+      text: "В пятницу в 10 утра встреча с Анной, Петром и Сергеем в Google Meet. Это очень срочно!"
+    assert:
+      - type: javascript
+        value: "JSON.parse(output).participants.length >= 3"
+      - type: javascript
+        value: "JSON.parse(output).priority === 'high'"
+
+  # --- Разные форматы дат и времени ---
+  - vars:
+      text: "Созвон 2024-05-10 в 11-30 с отделом маркетинга"
+    assert:
+      - type: contains
+        value: "2024-05-10"
+
+  - vars:
+      text: "Встречаемся сегодня через час в Skype"
+    assert:
+      - type: javascript
+        value: "JSON.parse(output).platform.toLowerCase() === 'skype'"
+
+  # --- Сложные случаи и шум ---
+  - vars:
+      text: "Привет! Слушай, давай пересечемся в четверг в обед (час дня) в кафе или в Discord. Будет еще Дима."
+    assert:
+      - type: javascript
+        value: "JSON.parse(output).participants.some(p => p.includes('Дим') || p.includes('Dim'))"
+
+  - vars:
+      text: "Напоминалка: проект X, дедлайн завтра! Срочно созвониться в 9 утра."
+    assert:
+      - type: javascript
+        value: "JSON.parse(output).priority === 'high'"
+
+  # --- Негативные тесты (недостаток данных) ---
+  - vars:
+      text: "Просто какой-то текст без времени и даты."
+    assert:
+      - type: javascript
+        value: "typeof JSON.parse(output) === 'object'"
+
+  - vars:
+      text: "Meeting at 5pm with Boss regarding the big deal."
+    assert:
+      - type: javascript
+        value: "JSON.parse(output).priority === 'high'"
+
+  # --- Английский язык ---
+  - vars:
+      text: "Sync up with John and Mary tomorrow at 3pm on Slack."
+    assert:
+      - type: javascript
+        value: "JSON.parse(output).participants.length === 2"
